@@ -1,0 +1,89 @@
+name: Validate Specification
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install validation packages
+        run: python3 -m pip install --upgrade pip jsonschema pyyaml
+
+      - name: Validate JSON files and workflow state schema
+        run: |
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          import jsonschema
+
+          schema_path = Path("schemas/workflow-state.schema.json")
+          sample_path = Path("examples/sample-state.json")
+
+          schema = json.loads(schema_path.read_text(encoding="utf-8"))
+          sample = json.loads(sample_path.read_text(encoding="utf-8"))
+
+          jsonschema.Draft202012Validator.check_schema(schema)
+          jsonschema.validate(instance=sample, schema=schema)
+          print("Schema and sample state are valid.")
+          PY
+
+      - name: Validate YAML files
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import yaml
+
+          for path in sorted(list(Path("config").glob("*.y*ml")) + list(Path(".github/workflows").glob("*.y*ml"))):
+              data = yaml.safe_load(path.read_text(encoding="utf-8"))
+              assert data is not None, f"Empty YAML file: {path}"
+              print(f"Valid YAML: {path}")
+          PY
+
+      - name: Validate relative Markdown links
+        run: |
+          python3 - <<'PY'
+          import re
+          from pathlib import Path
+
+          link_re = re.compile(r"\[[^\]]+\]\(([^)]+)\)")
+          missing = []
+
+          for md in sorted(Path(".").rglob("*.md")):
+              if ".git" in md.parts:
+                  continue
+              text = md.read_text(encoding="utf-8")
+              # Strip fenced code blocks so example snippets are not treated as links
+              text = re.sub(r"```.*?```", "", text, flags=re.DOTALL)
+              for raw_target in link_re.findall(text):
+                  target = raw_target.strip()
+                  if target.startswith(("http://", "https://", "mailto:", "#")):
+                      continue
+                  rel_path = target.split("#", 1)[0]
+                  if not rel_path:
+                      continue
+                  resolved = (md.parent / rel_path).resolve()
+                  if not resolved.exists():
+                      missing.append((str(md), target))
+
+          if missing:
+              for src, target in missing:
+                  print(f"Broken link in {src}: {target}")
+              raise SystemExit(1)
+
+          print("All relative Markdown links resolve.")
+          PY

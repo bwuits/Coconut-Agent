@@ -1,0 +1,20 @@
+# Local environment & secrets
+.env
+.env.*
+!.env.example
+*.local
+
+# Local agent configs / run logs
+config/agent.yaml
+runs/
+*.log
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Editors
+.vscode/
+.idea/
+*.swp
+*~

@@ -1,0 +1,53 @@
+# Coconut-Agent default configuration (model-agnostic example)
+# Copy this file to your host runtime configuration and adjust policies as needed.
+
+workflow:
+  name: coconut
+  version: "0.1.0"
+  stages:
+    - crack
+    - outline
+    - execute
+    - verify
+    - deliver
+
+prompts:
+  system: prompts/system.md
+  stages:
+    crack: prompts/stages/crack.md
+    outline: prompts/stages/outline.md
+    execute: prompts/stages/execute.md
+    verify: prompts/stages/review.md
+    deliver: prompts/stages/deliver.md
+
+state:
+  schema: schemas/workflow-state.schema.json
+  persist_snapshots: true
+
+budgets:
+  max_steps: 12
+  max_retries: 2
+
+safety:
+  require_verification: true
+  escalate_on_ambiguity: true
+  escalate_on_missing_credentials: true
+  require_approval_for:
+    - destructive_filesystem_write
+    - external_publish
+    - production_deployment
+    - permission_change
+
+tools:
+  # Logical categories mapped to real tools by your host runtime.
+  allowed_categories:
+    - filesystem_read
+    - filesystem_write_scoped
+    - validation
+    - vcs_read
+    - vcs_write_branch
+
+delivery:
+  include_scratch_reasoning: false
+  include_verification_evidence: true
+  include_open_risks: true
